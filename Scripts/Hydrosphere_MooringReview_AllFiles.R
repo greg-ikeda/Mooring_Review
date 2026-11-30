@@ -66,7 +66,6 @@ for(file in files){
   file.copy(from = fpath,
             to = archive)
   
-  
   #### Prep data and strip out the header #### 
   mooringdata <- mooringdata %>%
     mutate(Datetime = paste(`Date`, `Time`),
@@ -85,14 +84,13 @@ for(file in files){
     mutate(Datetime = mooringdata$Datetime_PST) %>%
     select(Datetime, everything())
   
-  
   #### Define Date Range and Plot Data ####   
   
-  today <- Sys.Date()
-  lastweek <- today - 7
+  today <- Sys.time() 
+  lastweek <- today - 7*60*60*24
   start_date <- min(mooringdata_light$Datetime)
   # end_date <- "2022-12-28"
-  end_date <- today
+  end_date <- if_else(today > max(mooringdata_light$Datetime), today, max(mooringdata_light$Datetime))
   daysback <- as.numeric(as.numeric(end_date - start_date))
   
   userdef_start <- as.Date(start_date)
@@ -100,15 +98,14 @@ for(file in files){
   userdef_start_string <- paste0(userdef_start)
   userdef_end_string <- paste0(userdef_end)
   
-  
   userdef <- mooringdata_light %>%
     filter(Datetime >= userdef_start,
-           Datetime <= userdef_end +1)
+           Datetime <= userdef_end + 1)
   dir.create(paste0(userdef_start_string, "--", userdef_end_string))
   userdef_save_directory <- paste0(save_folder,"/", userdef_start_string, "--", userdef_end_string)
   
   # Strip out the dates from the plotted data
-  remove_var <- which(grepl(pattern = 'monthday|Datetime|year|month|day|hour|Date', colnames(userdef)), arr.ind = TRUE)
+  remove_var <- which(grepl(pattern = 'monthday|Datetime|year|month|day|hour|Date|NUM|ERR', colnames(userdef)), arr.ind = TRUE)
   variables <- colnames(userdef[-remove_var])
   
   # Create Figures for each param -------------------------------------------
@@ -125,27 +122,50 @@ for(file in files){
   
   for (variable in variables){
     variable <- as.name(variable)
+    
+    # Create a second df with outliers removed
+    df_filtered <- userdef |>
+      filter(.data[[variable]] > -90)
+    # Create a third df with only outliers
+    outlier_data <- userdef |>
+      filter(.data[[variable]] < -90)
+    
+    # Establish an acceptable data range
+    y_range <- range(df_filtered[[variable]], na.rm = TRUE)
+    
     count <- count + 1
-    myplots[[count]] <- ggplot(userdef)+
-      geom_line(aes_string(x = 'Datetime',
-                           y = as.name(variable)),
-                alpha = 0.3,
-                size = 0.8)+
-      labs(title = paste0(variable, " (", userdef_start, " - ", userdef_end, ") ", station))+
+    myplots[[count]] <- ggplot(df_filtered) +
       geom_point(aes_string(x = 'Datetime',
                             y = as.name(variable)),
                  size = 0.7,
-                 color = 'blue')+
-      coord_cartesian(xlim = c(start_date, today)) +
+                 color = 'blue') +
+      geom_line(data = df_filtered,
+                aes_string(x = 'Datetime',
+                           y = as.name(variable)),
+                alpha = 0.3,
+                size = 0.8) +
+      geom_point(data = outlier_data,
+                 aes_string(x = 'Datetime',
+                            y = as.name(variable)),
+                 size = 0.7,
+                 alpha = 0.7,
+                 color = "red") +
+      labs(title = paste0(variable, " (", userdef_start, " - ", userdef_end, ") ", station)) +
+      coord_cartesian(xlim = c(start_date, today),
+                      ylim = y_range) +
       # coord_cartesian(ylim = c(0, NA),
       #                 expand = TRUE) +
       scale_x_datetime(date_breaks = xdate_breaks, 
                        date_labels = "%m-%d",
-                       expand = c(0, 0))+
-      geom_vline(xintercept = ymd(lastweek),
-                 color = "yellow")+
+                       expand = c(0, 0)) +
+      geom_vline(xintercept = ymd_hms(lastweek),
+                 color = "yellow") +
+      geom_vline(xintercept = outlier_data$Datetime,
+                 color = "red",
+                 alpha = 0.2) +
       xlab("Date and Time (PST)") + 
-      theme(axis.text.x = element_text(angle = 30, vjust = 1, hjust=1))
+      theme(axis.text.x = element_text(angle = 30, vjust = 1, hjust = 1))
+    
     if(grepl("%", variable) == TRUE){
       variable <- str_replace_all(paste0(variable), "%", "percent" )
     } else if(grepl("/", variable) == TRUE){
