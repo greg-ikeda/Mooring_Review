@@ -100,19 +100,19 @@ while(repeat_prompt == "y"){
   for (variable in variables){
     variable <- as.name(variable)
     count <- count+1
-    myplots[[count]] <- print(ggplot(userdef)+
-                                geom_line(aes_string(x = 'Datetime',
+    myplots[[count]] <- print(ggplot(mooringdata)+
+                                geom_line(aes_string(x = 'UnixTimestamp',
                                                      y = as.name(variable)),
                                           alpha = 0.3,
                                           size = 0.8)+
                                 labs(title = paste0(variable, " (", userdef_start, " - ", userdef_end, ") ", station))+
-                                geom_point(aes_string(x = 'Datetime',
+                                geom_point(aes_string(x = 'UnixTimestamp',
                                                       y = as.name(variable)),
                                            size = 0.7,
                                            color = 'blue')+
-                                scale_x_datetime(date_breaks = xdate_breaks, 
-                                                 date_labels = "%m-%d",
-                                                 expand = c(0, 0))+
+                                # scale_x_datetime(date_breaks = xdate_breaks, 
+                                                 # date_labels = "%m-%d",
+                                                 # expand = c(0, 0))+
                                 theme(axis.text.x = element_text(angle = 30, vjust = 1, hjust=1)))
     if(grepl("%", variable) == TRUE){
       variable <- str_replace_all(paste0(variable), "%", "percent" )
@@ -211,3 +211,4 @@ while(repeat_prompt == "y"){
   
   repeat_prompt <- dlgInput("Run Again? y/n", "y")$res
 }
+
